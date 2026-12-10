@@ -1,5 +1,8 @@
 import type { PerSide } from "./types";
 
+// Use the verified native minimum when a desktop build has no known value.
+export const MINIMUM_RESIZE_WIDTH = 200;
+
 export interface WidthRequest {
   preferred: number;
   pinned: boolean;
@@ -29,5 +32,5 @@ export function allocateWidths(available: number, { left, right }: PerSide<Width
 }
 
 export function draggedWidth(start: number, displacement: number, minimum: number | null): number {
-  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(minimum ?? 1, Math.round(start + displacement)));
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(minimum ?? MINIMUM_RESIZE_WIDTH, Math.round(start + displacement)));
 }

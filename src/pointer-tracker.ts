@@ -5,9 +5,10 @@ export interface PointerZones {
   trigger: boolean;
   entered: boolean;
   retained: boolean;
+  reopen: boolean;
 }
 
-const OUTSIDE: PointerZones = { trigger: false, entered: false, retained: false };
+const OUTSIDE: PointerZones = { trigger: false, entered: false, retained: false, reopen: false };
 
 export class PointerTracker {
   point: Point | null = null;
@@ -53,7 +54,9 @@ export class PointerTracker {
       !this.adapter.triggerExcluded(target)) {
       const win = this.adapter.win;
       const distance = side === "left" ? point.x : win.innerWidth - point.x;
-      const scroll = this.adapter.scrollbar(point, side, settings.triggerWidth);
+      const edgeSample = side === "left" ? 0 : Math.max(0, win.innerWidth - 1);
+      const scroll = edgeSample >= center.left && edgeSample < center.right
+        ? this.adapter.scrollbar(point, side, settings.triggerWidth) : null;
       if (scroll && point.y >= scroll.top && point.y < scroll.bottom) {
         const boundary = side === "left" ? scroll.right : scroll.left;
         const offset = side === "left" ? point.x - boundary : boundary - point.x;
@@ -62,7 +65,7 @@ export class PointerTracker {
         trigger = distance >= 0 && distance <= settings.triggerWidth;
       }
     }
-    if (!occupiesWidth) return { trigger, entered: trigger, retained: trigger };
+    if (!occupiesWidth) return { trigger, entered: trigger, retained: trigger, reopen: trigger };
 
     let panel = !!target && element.contains(target);
     if (!panel && element.inert && !element.classList.contains("ahs-hidden")) {
@@ -76,11 +79,13 @@ export class PointerTracker {
       ? containsPoint({ top, bottom, left: center.left + width, right: center.left + width + settings.leaveMargin }, point)
       : containsPoint({ top, bottom, left: center.right - width - settings.leaveMargin, right: center.right - width }, point);
     const ribbon = side === "left" && !!ribbonBounds && containsPoint(ribbonBounds, point);
-    const preview = previews(side, point);
+    const entered = trigger || panel;
+    const reopen = entered || ribbon || previews(side, point) || this.adapter.pointInHandle(layout, point);
     return {
       trigger,
-      entered: trigger || panel,
-      retained: trigger || panel || margin || ribbon || preview || this.adapter.pointInHandle(layout, point),
+      entered,
+      retained: reopen || margin,
+      reopen,
     };
   }
 }

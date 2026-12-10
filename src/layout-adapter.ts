@@ -1,5 +1,6 @@
 import { apiVersion, View, WorkspaceSidedock, type Events, type Workspace } from "obsidian";
-import { containsPoint, type Bounds, type Origin, type Point, type Side } from "./types";
+import { containsPoint, perSide, type Bounds, type Origin, type Point, type Side } from "./types";
+import { MINIMUM_RESIZE_WIDTH } from "./widths";
 
 const DOCK = ".workspace-split.mod-sidedock";
 const HANDLE = ":scope > .workspace-leaf-resize-handle";
@@ -11,7 +12,8 @@ const MODAL = ".modal-container, dialog[open], .prompt, .setting-modal, .lightbo
 const MENU = ".menu, [role='menu']";
 const SUGGESTION = ".suggestion-container, .cm-tooltip-autocomplete, .suggestion-bg";
 const PREVIEW = ".hover-popover";
-const POPUP = ".popover:not(.tooltip), [popover]:popover-open";
+const OPEN_POPOVER = "[popover]:popover-open";
+const POPUP = `.popover:not(.tooltip), ${OPEN_POPOVER}`;
 export const FLOATING_UI = [MODAL, MENU, SUGGESTION, PREVIEW, POPUP].join(", ");
 
 export interface FloatingUi {
@@ -72,6 +74,7 @@ export class LayoutAdapter {
   readonly win: Window & typeof globalThis;
   readonly doc: Document;
   private readonly toggles = new Map<Side, ToggleBinding>();
+  private readonly scrollbars = perSide<{ hit: Element; triggerWidth: number; bounds: Bounds | null } | null>(() => null);
 
   constructor(private readonly workspace: Workspace) {
     this.doc = workspace.rootSplit.doc;
@@ -116,7 +119,7 @@ export class LayoutAdapter {
       side, dock, element, handle, host,
       initialWidth: Math.round(size),
       // This is the native pointer resize minimum in the verified desktop build.
-      minimumWidth: apiVersion === "1.15.1" ? 200 : null,
+      minimumWidth: apiVersion === "1.15.1" ? MINIMUM_RESIZE_WIDTH : null,
       setSize: width => setSize.call(dock, width),
       toggle: toggle instanceof this.win.HTMLElement && toggle.matches(`${TOGGLE}.mod-${side}`) &&
         toggle.ownerDocument === this.doc ? toggle : null,
@@ -294,20 +297,38 @@ export class LayoutAdapter {
       !element.closest(".tooltip:not(.cm-tooltip-autocomplete)")).map(element => ({ element, kind: classification(element) }));
   }
 
-  isFloatingVisible(element: HTMLElement): boolean {
+  isFloatingVisible({ element, kind }: FloatingUi): boolean {
+    // Inline view content can use menu and popover semantics permanently.
+    if ((kind === "menu" || kind === "popup") && element.closest(`${DOCK}, .workspace-leaf-content`) &&
+      !element.matches(OPEN_POPOVER)) return false;
     return element.isConnected && !!visibleRect(element) &&
       this.win.getComputedStyle(element).visibility === "visible";
   }
 
-  // Inspect the scrollable ancestors of the edge hit. This includes CodeMirror,
-  // reading views and custom views without enumerating leaves or scrollbar nodes.
+  invalidateScrollbars(): void {
+    this.scrollbars.left = null;
+    this.scrollbars.right = null;
+  }
+
   scrollbar(point: Point, side: Side, triggerWidth: number): Bounds | null {
     const root = this.root;
     if (!root) return null;
     const edge = side === "left" ? 0 : this.win.innerWidth;
     const x = side === "left" ? 0 : Math.max(0, edge - 1);
-    const hit = this.doc.elementsFromPoint(x, point.y).find(element => root.contains(element));
-    for (let node = hit; node && root.contains(node); node = node.parentElement ?? undefined) {
+    const top = this.doc.elementFromPoint(x, point.y);
+    const hit = top && root.contains(top) ? top : this.doc.elementsFromPoint(x, point.y).find(element => root.contains(element));
+    if (!hit) return null;
+    const cached = this.scrollbars[side];
+    if (cached?.hit === hit && cached.triggerWidth === triggerWidth) return cached.bounds;
+    const bounds = this.measureScrollbar(root, hit, side, edge, triggerWidth);
+    this.scrollbars[side] = { hit, triggerWidth, bounds };
+    return bounds;
+  }
+
+  // Inspect the scrollable ancestors of the edge hit. This includes CodeMirror,
+  // reading views and custom views without enumerating leaves or scrollbar nodes.
+  private measureScrollbar(root: HTMLElement, hit: Element, side: Side, edge: number, triggerWidth: number): Bounds | null {
+    for (let node: Element | null = hit; node && root.contains(node); node = node.parentElement) {
       if (!(node instanceof this.win.HTMLElement) || node.scrollHeight <= node.clientHeight) continue;
       const style = this.win.getComputedStyle(node);
       if (!/^(auto|scroll|overlay)$/.test(style.overflowY) || style.scrollbarWidth === "none") continue;

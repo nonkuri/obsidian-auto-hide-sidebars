@@ -23,9 +23,9 @@ describe("width allocation", () => {
     expect(allocateWidths(250, { left: { ...pinned, preferred: 450 }, right: unpinned })).toEqual({ left: 150, right: 100 });
   });
 
-  it("applies a drag to the requested width with the native lower bound", () => {
+  it("applies the known native minimum or the desktop fallback to a drag", () => {
     expect(draggedWidth(300, 24.6, 150)).toBe(325);
     expect(draggedWidth(300, -200, 150)).toBe(150);
-    expect(draggedWidth(300, -400, null)).toBe(1);
+    expect(draggedWidth(300, -400, null)).toBe(200);
   });
 });

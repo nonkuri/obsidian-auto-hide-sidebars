@@ -181,6 +181,11 @@ try {
   await until(`app.vault.getFileByPath("${fixtureNote}") !== null`, "Test note was not indexed");
   await evaluate(`(async () => {
     const leaf = app.workspace.getMostRecentLeaf(app.workspace.rootSplit);
+    const extraLeaves = [];
+    app.workspace.iterateRootLeaves(other => {
+      if (other !== leaf) extraLeaves.push(other);
+    });
+    for (const other of extraLeaves) other.detach();
     await leaf.openFile(app.vault.getFileByPath("${fixtureNote}"), { active: true });
     app.workspace.setActiveLeaf(leaf, { focus: true });
     leaf.view.editor.setSelection({ line: 10, ch: 3 }, { line: 10, ch: 14 });
@@ -207,6 +212,22 @@ try {
     await until(`!${isOpen("left")}`, "Left dock did not hide");
   });
 
+  await report("dragleave keeps the dock open until the drag ends or pointer input resumes", async () => {
+    const dragEvent = type => evaluate(`app.workspace.rootSplit.containerEl.dispatchEvent(
+      new DragEvent("${type}", { bubbles: true, relatedTarget: null }))`);
+    for (const start of ["dragstart", "dragenter"]) {
+      await mouse("mouseMoved", 1, y);
+      await until(isOpen("left"), "Left dock did not open before dragging");
+      await dragEvent(start);
+      await dragEvent("dragleave");
+      await delay(550);
+      assert.equal(await evaluate(isOpen("left")), true);
+      if (start === "dragstart") await dragEvent("dragend");
+      await mouse("mouseMoved", 500, y);
+      await until(`!${isOpen("left")}`, "Drag suppression survived the end of the drag");
+    }
+  });
+
   await report("right scrollbar and adjacent trigger band", async () => {
     const scroll = await evaluate(`(() => {
       const plugin = app.plugins.getPlugin("${pluginId}");
@@ -226,6 +247,55 @@ try {
   await delay(1400);
   assert.equal((await stat(dataFile)).mtimeMs, beforeSettings, "Hover wrote plugin settings");
   console.log(`Native workspace file changed after hover: ${(await stat(workspaceFile)).mtimeMs > beforeHover}`);
+
+  await report("permanent menu and popover elements inside a dock allow auto-hide", async () => {
+    await mouse("mouseMoved", 1, y);
+    await until(isOpen("left"), "Left dock did not open before testing inline content");
+    try {
+      assert.equal(await evaluate(`(() => {
+        const content = ${dock("left")};
+        const inline = content.createDiv({ cls: "popover", attr: { id: "ahs-inline-menu", role: "menu" } });
+        inline.style.cssText = "display: block !important; position: static; width: 40px; min-height: 20px; visibility: visible !important";
+        return inline.checkVisibility() && inline.getBoundingClientRect().height > 0;
+      })()`), true);
+      await mouse("mouseMoved", 500, y);
+      await until(`!${isOpen("left")}`, "Permanent inline content held the sidebar open");
+    } finally {
+      await evaluate(`document.getElementById("ahs-inline-menu")?.remove()`);
+    }
+  });
+
+  await report("a closing dock reverses promptly on reentry into the panel, but ignores its leave margin", async () => {
+    const plugin = `app.plugins.getPlugin("${pluginId}")`;
+    const hidden = `${dock("left")}.classList.contains("ahs-hidden")`;
+    const state = `${plugin}.controller.views.left.state.visibility`;
+    const settings = await evaluate(`${plugin}.settings.sides.left`);
+    try {
+      await until(hidden, "Left dock did not finish closing");
+      for (const showDelay of [0, 1000]) {
+        await evaluate(`${plugin}.setSide("left", ${JSON.stringify({ showDelay, hideDelay: 0, leaveMargin: 40, animationDuration: 750 })})`);
+        await mouse("mouseMoved", 1, y);
+        await until(`${state} === "Visible"`, "Left dock did not finish opening");
+        const [left, right] = await evaluate(`(() => {
+          const r = ${dock("left")}.getBoundingClientRect();
+          return [r.left, r.right];
+        })()`);
+        await mouse("mouseMoved", 500, y);
+        await until(`${state} === "Hiding"`, "Left dock did not start closing");
+        if (showDelay === 0) {
+          await mouse("mouseMoved", right + 20, y);
+          await until(hidden, "The leave margin reopened the dock");
+        } else {
+          await mouse("mouseMoved", left + 15, y);
+          await until(isOpen("left"), "Reentry waited for the full show delay", 400);
+          await mouse("mouseMoved", 500, y);
+          await until(hidden, "Left dock did not finish closing after reversal");
+        }
+      }
+    } finally {
+      await evaluate(`${plugin}.setSide("left", ${JSON.stringify(settings)})`);
+    }
+  });
 
   await report("standard command and button toggle once", async () => {
     assert.equal(await evaluate('app.workspace.leftSidebarToggleButtonEl.getAttribute("aria-expanded")'), "false");
@@ -295,10 +365,39 @@ try {
     assert.equal(await evaluate(`${dock("right")}.getBoundingClientRect().width`), before);
   });
 
+  await report("pen and touch resize before release and respect the drag minimum", async () => {
+    const width = side => `${dock(side)}.getBoundingClientRect().width`;
+    const handleX = side => evaluate(`(() => {
+      const r = ${dock(side)}.querySelector(":scope > .workspace-leaf-resize-handle").getBoundingClientRect();
+      return r.x + r.width / 2;
+    })()`);
+    const left = await evaluate(width("left"));
+    const x = await handleX("left");
+    const pen = (type, x, button, buttons) => cdp("Input.dispatchMouseEvent", {
+      pointerType: "pen", type, x, y, button, buttons, clickCount: button === "none" ? 0 : 1,
+    });
+    await pen("mousePressed", x, "left", 1);
+    await pen("mouseMoved", x - 180, "none", 1);
+    assert.equal(await evaluate(width("left")), 200);
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await pen("mouseReleased", x - 180, "left", 0);
+    assert.equal(await evaluate(width("left")), left);
+
+    const right = await evaluate(width("right"));
+    const touchX = await handleX("right");
+    await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: touchX, y }] });
+    await cdp("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: touchX - 30, y }] });
+    assert.equal(await evaluate(width("right")), right + 30);
+    await cdp("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    assert.equal(await evaluate(width("right")), right);
+  });
+
   await report("pause and resume restart hover waits", async () => {
     await command("unpin-both-sidebars");
     await command("collapse-unpinned-sidebars");
     await mouse("mouseMoved", 500, y);
+    await until(`${dock("left")}.classList.contains("ahs-hidden")`, "Left dock did not finish closing");
     await mouse("mouseMoved", 1, y);
     await command("toggle-automatic-sidebar-control");
     await delay(230);

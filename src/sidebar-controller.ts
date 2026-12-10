@@ -5,7 +5,7 @@ import { OverlayController } from "./overlay-controller";
 import { PointerTracker, type PointerZones } from "./pointer-tracker";
 import { ManualHold, SidebarState, type Intent } from "./sidebar-state";
 import { SIDES, perSide, type CompatibilityIssue, type Settings, type Side } from "./types";
-import { allocateWidths, draggedWidth } from "./widths";
+import { allocateWidths, draggedWidth, MINIMUM_RESIZE_WIDTH } from "./widths";
 
 interface ManagedSide {
   layout: DockLayout;
@@ -64,6 +64,7 @@ export class SidebarController {
     this.listeners = new win.AbortController();
     this.resizes = new win.ResizeObserver(() => this.queueLayout());
     this.mutations = new win.MutationObserver(records => {
+      this.adapter.invalidateScrollbars();
       this.checkNative();
       if (records.some(record => this.layoutMutation(record))) this.queueLayout();
     });
@@ -144,6 +145,7 @@ export class SidebarController {
   private refresh(): void {
     if (this.disposed) return;
     this.needsLayout = false;
+    this.adapter.invalidateScrollbars();
     this.checkNative();
     for (const side of SIDES) {
       if (!this.settings.sides[side].enabled) {
@@ -321,8 +323,9 @@ export class SidebarController {
   }
 
   private preferred(view: ManagedSide): number {
-    return this.drag?.view === view ? this.drag.candidate :
-      this.settings.sides[view.layout.side].preferredWidth ?? view.layout.initialWidth;
+    if (this.drag?.view === view) return this.drag.candidate;
+    const { side, initialWidth, minimumWidth } = view.layout;
+    return Math.max(minimumWidth ?? MINIMUM_RESIZE_WIDTH, this.settings.sides[side].preferredWidth ?? initialWidth);
   }
 
   private zones(view: ManagedSide, target = this.pointer.target()): PointerZones {
@@ -337,12 +340,12 @@ export class SidebarController {
     const { side } = view.layout;
     view.hold.observe(zones.trigger, zones.entered, zones.retained, this.pointer.sampled);
     if (!this.active || !this.adapter.doc.hasFocus() || this.paused || this.settings.sides[side].pinned ||
-      view.hold.active || this.guard.suppresses(side)) return null;
+      view.hold.active || this.drag || this.guard.suppresses(side)) return null;
     if (view.state.targetVisible) {
       return (this.pointer.sampled || view.permitUnknownHide) && !zones.retained ? "hide" : null;
     }
     return this.pointer.sampled &&
-      (zones.trigger || (view.state.visibility === "Hiding" && zones.retained)) ? "show" : null;
+      (zones.trigger || (view.state.visibility === "Hiding" && zones.reopen)) ? "show" : null;
   }
 
   private evaluate(): void {
@@ -354,8 +357,10 @@ export class SidebarController {
       if (!view || view.syncing) continue;
       const intent = this.intent(view, this.zones(view, target));
       const { showDelay, hideDelay } = this.settings.sides[side];
-      view.state.wait(intent, intent === "show" ? showDelay : hideDelay, () => {
+      const delay = intent === "show" ? (view.state.visibility === "Hiding" ? 0 : showDelay) : hideDelay;
+      view.state.wait(intent, delay, () => {
         this.checkNative();
+        if (delay > 0) this.adapter.invalidateScrollbars();
         return this.views[side] === view ? this.intent(view, this.zones(view)) : null;
       }, () => this.transition(view, intent === "show"));
     }
@@ -459,7 +464,12 @@ export class SidebarController {
     }, { signal });
 
     doc.addEventListener("pointermove", event => {
-      if (event.pointerType !== "mouse" || !this.active) return;
+      if (!this.active) return;
+      if (this.drag?.id === event.pointerId) {
+        if (event.buttons & 1) this.moveDrag(event);
+        else this.endDrag(false);
+      }
+      if (event.pointerType !== "mouse") return;
       this.pointer.move(event);
       this.guard.pointerMove(event.buttons);
       // Preserve a completed manual visit even if entry and departure land
@@ -471,8 +481,6 @@ export class SidebarController {
         const zones = this.zones(view, this.drag ? this.pointer.target() : target);
         view.hold.observe(zones.trigger, zones.entered, zones.retained, true);
       }
-      if (!event.buttons) this.endDrag(false);
-      else this.moveDrag(event);
       this.queue();
     }, capture);
     doc.addEventListener("pointerover", event => {
@@ -511,13 +519,6 @@ export class SidebarController {
       this.guard.drag(true);
       this.cancelWaits();
     }, capture);
-    doc.addEventListener("dragleave", event => {
-      if (event.relatedTarget) return;
-      this.guard.drag(false);
-      this.guard.pointerEnd(0);
-      this.pointer.leave();
-      this.queue();
-    }, capture);
     const endDrop = () => {
       this.guard.drag(false);
       this.guard.pointerEnd(0);
@@ -528,7 +529,7 @@ export class SidebarController {
     doc.addEventListener("keydown", event => {
       this.guard.keyDown(this.element(event.target));
       if (event.key === "Escape" && this.drag) this.endDrag(false);
-      this.evaluate();
+      this.queue();
     }, capture);
     doc.addEventListener("focusin", event => {
       const side = this.guard.focus(this.element(event.target), this.element(event.relatedTarget));
@@ -546,6 +547,9 @@ export class SidebarController {
       this.queue();
     }, capture);
     doc.addEventListener("contextmenu", event => this.guard.contextMenu(this.element(event.target)), capture);
-    doc.addEventListener("scroll", () => this.queue(), { ...capture, passive: true });
+    doc.addEventListener("scroll", () => {
+      this.adapter.invalidateScrollbars();
+      this.queue();
+    }, { ...capture, passive: true });
   }
 }

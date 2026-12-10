@@ -31,6 +31,7 @@ export class InteractionGuard {
   }
 
   pointerDown(target: Element | null): void {
+    this.dragging = false;
     this.down = true;
     this.keyboardInput = false;
     if (!target?.closest(EDITOR)) this.keyboard = null;
@@ -38,6 +39,9 @@ export class InteractionGuard {
   }
 
   pointerMove(buttons: number): void {
+    // The browser resumes pointer input after native drag-and-drop ends,
+    // including drops in a different document that never reach this one.
+    this.dragging = false;
     this.down = buttons !== 0;
   }
 
@@ -108,7 +112,7 @@ export class InteractionGuard {
     if (this.down || this.dragging || this.keyboard === side || this.composing === side) return true;
     if (active?.closest(EDITOR) && this.origin(active) === side) return true;
     for (const ui of this.floating.values()) {
-      if (ui.kind === "preview" || !this.adapter.isFloatingVisible(ui.element)) continue;
+      if (ui.kind === "preview" || !this.adapter.isFloatingVisible(ui)) continue;
       if (ui.kind === "modal" || ui.owner === side || ui.owner === "unknown") return true;
     }
     return false;
@@ -116,7 +120,7 @@ export class InteractionGuard {
 
   retains(side: Side, point: Point): boolean {
     for (const ui of this.floating.values()) {
-      if (ui.kind === "preview" && ui.owner === side && this.adapter.isFloatingVisible(ui.element) &&
+      if (ui.kind === "preview" && ui.owner === side && this.adapter.isFloatingVisible(ui) &&
         containsPoint(ui.element.getBoundingClientRect(), point)) return true;
     }
     return false;
