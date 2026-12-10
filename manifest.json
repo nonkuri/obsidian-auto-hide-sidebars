@@ -1,0 +1,9 @@
+{
+  "id": "auto-hide-sidebars",
+  "name": "Auto Hide Sidebars",
+  "version": "0.1.0",
+  "minAppVersion": "1.15.1",
+  "description": "Reveal the native sidebars at the window edges without resizing notes.",
+  "author": "Auto Hide Sidebars contributors",
+  "isDesktopOnly": true
+}

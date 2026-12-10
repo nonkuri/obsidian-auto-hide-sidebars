@@ -1,0 +1,94 @@
+/* Native expand/collapse writes inline display, width and overflow. The
+ * managed dock keeps its own geometry before, during and after those calls. */
+.workspace > .workspace-split.mod-sidedock.ahs-overlay {
+  position: fixed !important;
+  inset: auto !important;
+  left: var(--ahs-x, 0px) !important;
+  top: var(--ahs-y, 0px) !important;
+  width: var(--ahs-width, 0px) !important;
+  height: var(--ahs-height, 0px) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  display: flex !important;
+  overflow: visible !important;
+  box-sizing: border-box;
+  z-index: var(--layer-sidedock, 10);
+  background-color: rgb(var(--mono-rgb-0, 255, 255, 255));
+  background-image: linear-gradient(var(--background-secondary), var(--background-secondary));
+  transform: translateX(var(--ahs-travel));
+  clip-path: inset(0 var(--ahs-clip-right) 0 var(--ahs-clip-left));
+  transition: none;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-left {
+  --ahs-travel: -100%;
+  --ahs-clip-left: var(--ahs-width);
+  --ahs-clip-right: -24px;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-right {
+  --ahs-travel: 100%;
+  --ahs-clip-left: -24px;
+  --ahs-clip-right: var(--ahs-width);
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-open {
+  --ahs-travel: 0%;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-left.ahs-open {
+  --ahs-clip-left: 0px;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-right.ahs-open {
+  --ahs-clip-right: 0px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace > .workspace-split.mod-sidedock.ahs-overlay {
+    transition: transform var(--ahs-duration, 0ms) ease, clip-path var(--ahs-duration, 0ms) ease;
+  }
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-hidden {
+  visibility: hidden !important;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay:not(.ahs-open) {
+  pointer-events: none !important;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-shadow {
+  box-shadow: var(--shadow-s, 0 0 12px rgb(0 0 0 / 16%));
+}
+
+/* Obsidian sets min-width on dock children for its own width animation. */
+.workspace > .workspace-split.mod-sidedock.ahs-overlay > :is(.workspace-tabs, .workspace-split) {
+  min-width: 0 !important;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-open > .workspace-leaf-resize-handle {
+  opacity: 1 !important;
+  touch-action: none;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay > .workspace-leaf-resize-handle.ahs-resizing {
+  border-color: var(--interactive-accent);
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-left > .workspace-leaf-resize-handle {
+  left: auto;
+  right: 0;
+}
+
+.workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-right > .workspace-leaf-resize-handle {
+  left: 0;
+  right: auto;
+}
+
+.setting-item.ahs-status-hidden {
+  display: none;
+}
