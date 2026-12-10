@@ -6,6 +6,7 @@ export interface Messages {
   shadow: string;
   sidebar: PerSide<string>;
   toggle: PerSide<{ open: string; close: string }>;
+  pinButton: PerSide<string>;
   enabled: string;
   pinned: string;
   numeric: Record<NumericSetting, string>;
@@ -36,6 +37,7 @@ export const en: Messages = {
     left: { open: "Open left sidebar", close: "Close left sidebar" },
     right: { open: "Open right sidebar", close: "Close right sidebar" },
   },
+  pinButton: { left: "Pin left sidebar", right: "Pin right sidebar" },
   enabled: "Auto-hide",
   pinned: "Pin open",
   numeric: {

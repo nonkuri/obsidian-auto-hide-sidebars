@@ -8,6 +8,7 @@ export const ja: Messages = {
     left: { open: "左サイドバーを展開", close: "左サイドバーを折りたたむ" },
     right: { open: "右サイドバーを展開", close: "右サイドバーを折りたたむ" },
   },
+  pinButton: { left: "左サイドバーの表示固定", right: "右サイドバーの表示固定" },
   enabled: "自動開閉",
   pinned: "表示固定",
   numeric: {

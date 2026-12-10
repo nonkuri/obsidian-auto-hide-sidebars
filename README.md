@@ -12,9 +12,9 @@ Requires Obsidian Desktop 1.15.1 or later. Copy the built `main.js`, `manifest.j
 
 ## 使い方 / Usage
 
-左右端の検知領域にカーソルを置くと対応するサイドバーが開き、離れると閉じます。標準の開閉ボタンやコマンドも使えます。設定から検知幅、待機時間、表示固定を左右個別に調整できます。本文の横にサイドバー分の幅を確保したい側は、自動開閉をオフにして標準ボタンで開いてください。
+左右端の検知領域にカーソルを置くと対応するサイドバーが開き、離れると閉じます。サイドバー上部のピンボタンで表示固定を切り替えられます。標準の開閉ボタンやコマンドも使えます。設定から検知幅、待機時間、表示固定を左右個別に調整できます。本文の横にサイドバー分の幅を確保したい側は、自動開閉をオフにして標準ボタンで開いてください。
 
-Use the command palette to pause or resume automatic control, toggle auto-hide or pinning on either side, pin or unpin both sides, and collapse unpinned sidebars. To keep a sidebar beside the note area, switch off auto-hide for that side and open it with the native toggle. The plugin uses the Obsidian display language for Japanese and English.
+Use the pin button at the top of an open sidebar to toggle pinning for that side. Use the command palette to pause or resume automatic control, toggle auto-hide or pinning on either side, pin or unpin both sides, and collapse unpinned sidebars. To keep a sidebar beside the note area, switch off auto-hide for that side and open it with the native toggle. The plugin uses the Obsidian display language for Japanese and English.
 
 ## 開発 / Development
 

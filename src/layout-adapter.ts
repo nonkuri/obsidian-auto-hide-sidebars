@@ -1,4 +1,4 @@
-import { apiVersion, View, WorkspaceSidedock, type Events, type Workspace } from "obsidian";
+import { apiVersion, setIcon, setTooltip, View, WorkspaceSidedock, type Events, type Workspace } from "obsidian";
 import { containsPoint, perSide, type Bounds, type Origin, type Point, type Side } from "./types";
 import { MINIMUM_RESIZE_WIDTH } from "./widths";
 
@@ -166,6 +166,27 @@ export class LayoutAdapter {
       if (value.previous === null) binding.element.removeAttribute(attribute);
       else binding.element.setAttribute(attribute, value.previous);
     }
+  }
+
+  createPinButton(label: string, toggle: () => void): HTMLButtonElement {
+    const button = this.doc.createElement("button");
+    button.type = "button";
+    button.classList.add("clickable-icon", "ahs-pin-button");
+    button.setAttribute("aria-label", label);
+    setTooltip(button, label);
+    button.addEventListener("click", toggle);
+    return button;
+  }
+
+  updatePinButton(layout: DockLayout, button: HTMLButtonElement, pinned: boolean): void {
+    const header = layout.element.querySelector(".workspace-tabs > .workspace-tab-header-container");
+    if (header && button.parentElement !== header) header.append(button);
+    if (!header) button.remove();
+
+    const pressed = String(pinned);
+    if (button.getAttribute("aria-pressed") === pressed) return;
+    button.setAttribute("aria-pressed", pressed);
+    setIcon(button, pinned ? "lucide-pin" : "lucide-pin-off");
   }
 
   private toggleAttribute(binding: ToggleBinding, name: string, current: string): void {

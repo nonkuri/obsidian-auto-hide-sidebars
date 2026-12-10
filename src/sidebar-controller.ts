@@ -12,6 +12,7 @@ interface ManagedSide {
   overlay: OverlayController;
   state: SidebarState;
   hold: ManualHold;
+  pinButton: HTMLButtonElement;
   nativeVisible: boolean;
   syncing: boolean;
   restoreVisible: boolean;
@@ -29,6 +30,8 @@ interface ResizeDrag {
 
 interface Hooks {
   unpin(side: Side): void;
+  togglePin(side: Side): void;
+  pinLabel(side: Side): string;
   saveWidth(side: Side, width: number): void;
   compatibility(side: Side, issue: CompatibilityIssue | null): void;
   toggleLabel(side: Side, visible: boolean): string;
@@ -163,6 +166,8 @@ export class SidebarController {
         (this.views[side] && this.adapter.win.getComputedStyle(layout.element).position !== "fixed") ||
         (!this.views[side] && !this.attach(layout))) issue = "geometry";
       if (issue) this.release(side);
+      const view = this.views[side];
+      if (view) this.adapter.updatePinButton(view.layout, view.pinButton, this.settings.sides[side].pinned);
       this.hooks.compatibility(side, issue);
     }
     this.geometry = this.adapter.geometry();
@@ -204,6 +209,7 @@ export class SidebarController {
     }
     const view: ManagedSide = {
       layout, overlay, state, hold: new ManualHold(),
+      pinButton: this.adapter.createPinButton(this.hooks.pinLabel(side), () => this.hooks.togglePin(side)),
       nativeVisible: original, syncing: false, restoreVisible: original, permitUnknownHide: focused,
     };
     this.views[side] = view;
@@ -226,6 +232,7 @@ export class SidebarController {
       this.setNative(view, view.restoreVisible);
     }
     this.adapter.unbindToggle(side);
+    view.pinButton.remove();
     view.overlay.dispose();
   }
 
@@ -389,7 +396,9 @@ export class SidebarController {
         (!!host && target.contains(host)) ||
         (record.attributeName === "class" && !!host && target.parentElement === host);
     }
-    return !host || target === doc.head || target === host || target.parentElement === host || target.contains(host);
+    return !host || target === doc.head || target === host || target.parentElement === host || target.contains(host) ||
+      (target.matches(".workspace-split, .workspace-tabs, .workspace-tab-header-container") &&
+        !!target.closest(".ahs-overlay"));
   }
 
   private beginDrag(event: PointerEvent): void {

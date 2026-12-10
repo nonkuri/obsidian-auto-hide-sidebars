@@ -37,6 +37,8 @@ export default class AutoHideSidebars extends Plugin {
           }, false, side);
           this.tab?.update();
         },
+        togglePin: side => this.togglePin(side),
+        pinLabel: side => this.messages.pinButton[side],
         saveWidth: (side, preferredWidth) => this.setSide(side, { preferredWidth }),
         toggleLabel: (side, visible) => this.messages.toggle[side][visible ? "close" : "open"],
         compatibility: (side, issue) => {
@@ -74,6 +76,11 @@ export default class AutoHideSidebars extends Plugin {
       sides: { ...this.settings.sides, [side]: { ...current, ...patch } },
     });
     if (refresh) this.tab?.update();
+  }
+
+  togglePin(side: Side): void {
+    const { enabled, pinned } = this.settings.sides[side];
+    if (enabled) this.setSide(side, { pinned: !pinned }, true);
   }
 
   pinBoth(pinned: boolean): void {

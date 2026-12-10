@@ -89,6 +89,28 @@
   right: auto;
 }
 
+button.ahs-pin-button {
+  align-self: center;
+  flex: none;
+  padding: var(--size-4-1);
+  color: var(--icon-color);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+button.ahs-pin-button:is(:hover, [aria-pressed="true"]) {
+  background-color: var(--background-modifier-hover);
+}
+
+button.ahs-pin-button[aria-pressed="true"] {
+  color: var(--icon-color-active);
+}
+
+button.ahs-pin-button:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
 .setting-item.ahs-status-hidden {
   display: none;
 }

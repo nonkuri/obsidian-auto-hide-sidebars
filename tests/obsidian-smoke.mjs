@@ -315,14 +315,52 @@ try {
     await until(isOpen("right"), "Native right command did not reveal the right dock");
   });
 
+  await report("sidebar pin button toggles its own side and restores auto-hide", async () => {
+    const rightDock = dock("right");
+    const button = `${rightDock}.querySelector(".ahs-pin-button")`;
+    const pressed = `${button}.getAttribute("aria-pressed")`;
+    const leftPressed = `${dock("left")}.querySelector(".ahs-pin-button").getAttribute("aria-pressed")`;
+    await until(`(() => {
+      const r = ${button}.getBoundingClientRect();
+      return !${rightDock}.getAnimations().length &&
+        ${button}.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })()`, "Right pin button was not reachable");
+    const position = await evaluate(`(() => {
+      const r = ${button}.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    })()`);
+    assert.equal(await evaluate(pressed), "false");
+    await mouse("mouseMoved", ...position);
+    await mouse("mousePressed", ...position, "left", 1);
+    await mouse("mouseReleased", ...position, "left");
+    assert.equal(await evaluate(pressed), "true");
+    assert.equal(await evaluate(leftPressed), "false");
+    await mouse("mouseMoved", Math.round(w / 3), y);
+    await delay(600);
+    assert.equal(await evaluate(isOpen("right")), true);
+    assert.equal(await evaluate(`(async () => JSON.parse(await app.vault.adapter.read(
+      ".obsidian/plugins/${pluginId}/data.json")).sides.right.pinned)()`), true);
+
+    await evaluate(`${button}.focus()`);
+    assert.equal(await evaluate(`document.activeElement === ${button}`), true);
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13 });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await until(`${pressed} === "false"`, "Enter did not unpin the right sidebar");
+    await evaluate("app.workspace.setActiveLeaf(app.workspace.getMostRecentLeaf(app.workspace.rootSplit), { focus: true })");
+    await until(`!${isOpen("right")}`, "Unpinning did not restore auto-hide");
+  });
+
   await report("manual close unpins and waits for a new edge entry", async () => {
     await command("toggle-left-sidebar-pin");
+    const button = `${dock("left")}.querySelector(".ahs-pin-button")`;
+    assert.equal(await evaluate(`${button}.getAttribute("aria-pressed")`), "true");
     await mouse("mouseMoved", 1, y);
     await command("app:toggle-left-sidebar", false);
     await until(`!${isOpen("left")}`, "Native command did not close a pinned sidebar");
     await delay(220);
     assert.equal(await evaluate(isOpen("left")), false);
     assert.equal(await evaluate(`app.plugins.getPlugin("${pluginId}").settings.sides.left.pinned`), false);
+    assert.equal(await evaluate(`${button}.getAttribute("aria-pressed")`), "false");
     await mouse("mouseMoved", 500, y);
     await delay(40);
     await mouse("mouseMoved", 1, y);
@@ -412,6 +450,7 @@ try {
     assert.equal(await evaluate('document.querySelectorAll(".ahs-overlay").length'), 0);
     assert.equal(await evaluate("app.workspace.leftSplit.containerEl.inert"), false);
     assert.equal(await evaluate('document.querySelectorAll("[id^=ahs-][id$=-toggle-label]").length'), 0);
+    assert.equal(await evaluate('document.querySelectorAll(".ahs-pin-button").length'), 0);
     assert.equal(await evaluate("app.workspace.leftSplit.collapsed"), true);
     assert.equal(Math.round(await evaluate("app.workspace.leftSplit.size")), 325);
     assert.equal(Math.round(await evaluate("app.workspace.rightSplit.size")), 325);

@@ -12,9 +12,8 @@ export function registerCommands(plugin: AutoHideSidebars): void {
     plugin.addCommand({
       id: `toggle-${side}-sidebar-pin`, name: commands.pin[side],
       checkCallback: checking => {
-        const settings = plugin.settings.sides[side];
-        if (!settings.enabled) return false;
-        if (!checking) plugin.setSide(side, { pinned: !settings.pinned }, true);
+        if (!plugin.settings.sides[side].enabled) return false;
+        if (!checking) plugin.togglePin(side);
         return true;
       },
     });
