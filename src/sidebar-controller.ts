@@ -1,6 +1,6 @@
 import type { Workspace } from "obsidian";
 import { InteractionGuard } from "./interaction-guard";
-import { LayoutAdapter, type DockLayout, type LayoutGeometry } from "./layout-adapter";
+import { isElement, LayoutAdapter, type DockLayout, type LayoutGeometry } from "./layout-adapter";
 import { OverlayController } from "./overlay-controller";
 import { PointerTracker, type PointerZones } from "./pointer-tracker";
 import { ManualHold, SidebarState, type Intent } from "./sidebar-state";
@@ -387,9 +387,9 @@ export class SidebarController {
   }
 
   private layoutMutation(record: MutationRecord): boolean {
-    const { win, doc } = this.adapter;
+    const { doc } = this.adapter;
     const target = record.target;
-    if (!(target instanceof win.HTMLElement)) return false;
+    if (!target.instanceOf(HTMLElement)) return false;
     const host = this.adapter.root?.parentElement;
     if (record.type === "attributes") {
       return target === doc.body || target === doc.documentElement || this.observed.has(target) ||
@@ -443,7 +443,7 @@ export class SidebarController {
   }
 
   private element(target: EventTarget | null): Element | null {
-    return target instanceof this.adapter.win.Element ? target : null;
+    return isElement(target) ? target : null;
   }
 
   private listen(): void {

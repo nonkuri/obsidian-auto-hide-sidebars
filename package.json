@@ -1,6 +1,6 @@
 {
   "name": "obsidian-auto-hide-sidebars",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Overlay auto-hide sidebars for Obsidian",
   "license": "MIT",

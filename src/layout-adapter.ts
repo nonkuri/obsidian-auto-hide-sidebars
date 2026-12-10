@@ -42,6 +42,26 @@ export interface LayoutGeometry {
   frame: Bounds[];
 }
 
+/** The workspace window, with the constructors this plugin creates per window. */
+export type HostWindow = Window & {
+  AbortController: typeof AbortController;
+  MutationObserver: typeof MutationObserver;
+  ResizeObserver: typeof ResizeObserver;
+};
+
+function isNode(value: unknown): value is Node {
+  return typeof (value as Partial<Node> | null | undefined)?.instanceOf === "function";
+}
+
+/** Cross-window element checks that also accept values of unknown shape. */
+export function isElement(value: unknown): value is Element {
+  return isNode(value) && value.instanceOf(Element);
+}
+
+export function isHtmlElement(value: unknown): value is HTMLElement {
+  return isNode(value) && value.instanceOf(HTMLElement);
+}
+
 type NativeDock = WorkspaceSidedock & { containerEl?: HTMLElement; size?: number; setSize?: (width: number) => void };
 type NativeRoot = Workspace["rootSplit"] & { containerEl?: HTMLElement };
 type NativeWorkspace = Workspace & { leftSidebarToggleButtonEl?: HTMLElement; rightSidebarToggleButtonEl?: HTMLElement };
@@ -71,21 +91,21 @@ function classification(element: HTMLElement): FloatingUi["kind"] {
 }
 
 export class LayoutAdapter {
-  readonly win: Window & typeof globalThis;
+  readonly win: HostWindow;
   readonly doc: Document;
   private readonly toggles = new Map<Side, ToggleBinding>();
   private readonly scrollbars = perSide<{ hit: Element; triggerWidth: number; bounds: Bounds | null } | null>(() => null);
 
   constructor(private readonly workspace: Workspace) {
     this.doc = workspace.rootSplit.doc;
-    this.win = workspace.rootSplit.win as Window & typeof globalThis;
+    this.win = workspace.rootSplit.win as HostWindow;
   }
 
   observeHoverLinks(callback: (target: Element) => void) {
     const events: Events = this.workspace;
     return events.on("hover-link", (payload: unknown) => {
       if (payload && typeof payload === "object" && "targetEl" in payload &&
-        payload.targetEl instanceof this.win.Element) callback(payload.targetEl);
+        isElement(payload.targetEl) && payload.targetEl.ownerDocument === this.doc) callback(payload.targetEl);
     });
   }
 
@@ -108,7 +128,7 @@ export class LayoutAdapter {
     if (!host || !(dock instanceof WorkspaceSidedock)) return null;
 
     const { containerEl: element, size, setSize } = dock as NativeDock;
-    if (!(element instanceof this.win.HTMLElement) || element.parentElement !== host ||
+    if (!isHtmlElement(element) || element.parentElement !== host ||
       !element.matches(`${DOCK}.mod-${side}-split`) ||
       typeof size !== "number" || !Number.isFinite(size) || size <= 0 || typeof setSize !== "function") return null;
     const handle = element.querySelector<HTMLElement>(HANDLE);
@@ -121,7 +141,7 @@ export class LayoutAdapter {
       // This is the native pointer resize minimum in the verified desktop build.
       minimumWidth: apiVersion === "1.15.1" ? MINIMUM_RESIZE_WIDTH : null,
       setSize: width => setSize.call(dock, width),
-      toggle: toggle instanceof this.win.HTMLElement && toggle.matches(`${TOGGLE}.mod-${side}`) &&
+      toggle: isHtmlElement(toggle) && toggle.matches(`${TOGGLE}.mod-${side}`) &&
         toggle.ownerDocument === this.doc ? toggle : null,
     };
   }
@@ -129,10 +149,7 @@ export class LayoutAdapter {
   bindToggle(layout: DockLayout): void {
     const element = layout.toggle;
     if (!element) return;
-    const label = this.doc.createElement("span");
-    label.id = `ahs-${layout.side}-toggle-label`;
-    label.hidden = true;
-    this.doc.body.append(label);
+    const label = this.doc.body.createSpan({ attr: { id: `ahs-${layout.side}-toggle-label`, hidden: true } });
     const keys = new this.win.AbortController();
     const binding: ToggleBinding = { element, label, keys, attributes: new Map() };
     this.toggles.set(layout.side, binding);
@@ -169,10 +186,10 @@ export class LayoutAdapter {
   }
 
   createPinButton(label: string, toggle: () => void): HTMLButtonElement {
-    const button = this.doc.createElement("button");
-    button.type = "button";
-    button.classList.add("clickable-icon", "ahs-pin-button");
-    button.setAttribute("aria-label", label);
+    const button = createEl("button", {
+      cls: ["clickable-icon", "ahs-pin-button"],
+      attr: { type: "button", "aria-label": label },
+    });
     setTooltip(button, label);
     button.addEventListener("click", toggle);
     return button;
@@ -314,7 +331,7 @@ export class LayoutAdapter {
       ...(root.matches(FLOATING_UI) ? [root] : []),
       ...root.querySelectorAll(FLOATING_UI),
     ];
-    return elements.filter((element): element is HTMLElement => element instanceof this.win.HTMLElement &&
+    return elements.filter((element): element is HTMLElement => element.instanceOf(HTMLElement) &&
       !element.closest(".tooltip:not(.cm-tooltip-autocomplete)")).map(element => ({ element, kind: classification(element) }));
   }
 
@@ -350,7 +367,7 @@ export class LayoutAdapter {
   // reading views and custom views without enumerating leaves or scrollbar nodes.
   private measureScrollbar(root: HTMLElement, hit: Element, side: Side, edge: number, triggerWidth: number): Bounds | null {
     for (let node: Element | null = hit; node && root.contains(node); node = node.parentElement) {
-      if (!(node instanceof this.win.HTMLElement) || node.scrollHeight <= node.clientHeight) continue;
+      if (!node.instanceOf(HTMLElement) || node.scrollHeight <= node.clientHeight) continue;
       const style = this.win.getComputedStyle(node);
       if (!/^(auto|scroll|overlay)$/.test(style.overflowY) || style.scrollbarWidth === "none") continue;
       const rect = node.getBoundingClientRect();

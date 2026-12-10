@@ -1,17 +1,17 @@
-/* Native expand/collapse writes inline display, width and overflow. The
- * managed dock keeps its own geometry before, during and after those calls. */
+/* Native expand/collapse writes inline display, width and overflow, so only
+ * those declarations need !important. The rest wins on selector specificity. */
 .workspace > .workspace-split.mod-sidedock.ahs-overlay {
-  position: fixed !important;
-  inset: auto !important;
-  left: var(--ahs-x, 0px) !important;
-  top: var(--ahs-y, 0px) !important;
+  position: fixed;
+  inset: auto;
+  left: var(--ahs-x, 0px);
+  top: var(--ahs-y, 0px);
   width: var(--ahs-width, 0px) !important;
-  height: var(--ahs-height, 0px) !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  margin: 0 !important;
+  height: var(--ahs-height, 0px);
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
   display: flex !important;
   overflow: visible !important;
   box-sizing: border-box;
@@ -54,23 +54,24 @@
 }
 
 .workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-hidden {
-  visibility: hidden !important;
+  visibility: hidden;
 }
 
 .workspace > .workspace-split.mod-sidedock.ahs-overlay:not(.ahs-open) {
-  pointer-events: none !important;
+  pointer-events: none;
 }
 
 .workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-shadow {
   box-shadow: var(--shadow-s, 0 0 12px rgb(0 0 0 / 16%));
 }
 
-/* Obsidian sets min-width on dock children for its own width animation. */
+/* Obsidian sets inline min-width on dock children for its own width animation. */
 .workspace > .workspace-split.mod-sidedock.ahs-overlay > :is(.workspace-tabs, .workspace-split) {
   min-width: 0 !important;
 }
 
 .workspace > .workspace-split.mod-sidedock.ahs-overlay.ahs-open > .workspace-leaf-resize-handle {
+  /* Overrides the inline opacity native collapse leaves on the handle. */
   opacity: 1 !important;
   touch-action: none;
 }

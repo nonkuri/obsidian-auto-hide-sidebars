@@ -135,10 +135,9 @@ export class InteractionGuard {
 
   private readonly onMutations = (records: MutationRecord[]): void => {
     let changed = false;
-    const { win } = this.adapter;
     for (const record of records) {
       const target = record.target;
-      if (record.type === "attributes" && target instanceof win.HTMLElement) {
+      if (record.type === "attributes" && target.instanceOf(HTMLElement)) {
         if (this.floating.has(target) && target.matches(FLOATING_UI)) {
           changed = true;
         } else if (target.matches(FLOATING_UI)) {
@@ -148,7 +147,7 @@ export class InteractionGuard {
         }
       }
       for (const added of record.addedNodes) {
-        if (!(added instanceof win.HTMLElement) || !added.isConnected) continue;
+        if (!added.instanceOf(HTMLElement) || !added.isConnected) continue;
         if (added.matches(FLOATING_UI) || !this.adapter.root?.contains(added)) {
           changed = this.addFloating(this.adapter.floatingUi(added)) || changed;
         }
@@ -159,7 +158,7 @@ export class InteractionGuard {
         this.floating.delete(element);
         changed = true;
       } else if (!changed && records.some(record => record.type === "attributes" &&
-        record.target instanceof win.HTMLElement && record.target.contains(ui.element))) {
+        record.target.instanceOf(HTMLElement) && record.target.contains(ui.element))) {
         changed = true;
       }
     }
