@@ -6,9 +6,11 @@ Auto Hide Sidebars reveals Obsidian’s native sidebars when the pointer approac
 
 ## インストール / Installation
 
-Obsidian Desktop 1.15.1 以降を対象とします。ビルドした `main.js`、`manifest.json`、`styles.css` を保管庫の `.obsidian/plugins/auto-hide-sidebars/` に置き、Obsidian のコミュニティプラグイン設定で有効にします。
+[最新版をダウンロード / Download the latest release](https://github.com/nonkuri/obsidian-auto-hide-sidebars/releases/latest)
 
-Requires Obsidian Desktop 1.15.1 or later. Copy the built `main.js`, `manifest.json`, and `styles.css` to `.obsidian/plugins/auto-hide-sidebars/` in the vault, then enable the plugin in Community plugins.
+Obsidian Desktop 1.15.1 以降を対象とします。リリースの `main.js`、`manifest.json`、`styles.css` を保管庫の `.obsidian/plugins/auto-hide-sidebars/` に置き、Obsidian のコミュニティプラグイン設定で有効にします。
+
+Requires Obsidian Desktop 1.15.1 or later. Copy `main.js`, `manifest.json`, and `styles.css` from the release to `.obsidian/plugins/auto-hide-sidebars/` in the vault, then enable the plugin in Community plugins.
 
 ## 使い方 / Usage
 
